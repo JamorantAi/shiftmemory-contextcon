@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShiftMemory — agents that remember across shifts</title>
+<style>body{font-family:system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.55}
+button{padding:.5rem 1rem;margin:.25rem;cursor:pointer}pre{background:#111;color:#eee;padding:1rem;overflow:auto;border-radius:8px}
+.tag{display:inline-block;background:#e8f0fe;border-radius:4px;padding:0 .4rem}</style></head>
+<body><h1>ShiftMemory 换班不丢话</h1>
+<p>Four shop agents (Intake / Order / Aftercare / Handover) share one governed
+memory. Morning shift makes a promise; evening shift redeems it — the customer
+never repeats themselves. Built for ContextCon (Meko context layer; local
+fallback runs this demo offline).</p>
+<button onclick="step1()">1 Morning: complaint + promise</button>
+<button onclick="step2()">2 Handover briefing</button>
+<button onclick="step3()">3 Evening: redeem</button>
+<button onclick="step4()">4 Owner: why free? (trace)</button>
+<button onclick="control()">Control: memory off</button>
+<pre id="out">Click step 1…</pre>
+<script>
+let mem=[],seq=0;
+const out=t=>document.getElementById('out').textContent=t;
+function remember(agent,kind,subject,payload,recalled=[]){const e={id:'mem-'+(++seq),agent,kind,subject,payload,recalled};mem.push(e);return e}
+let complaint,promise;
+function step1(){complaint=remember('intake','remember','cust-7',{summary:'drink spilled, unhappy'});
+promise=remember('aftercare','decide','prom-cust-7',{content:'free replacement drink',expires_days:7,policy:'Free replacement within 7 days for a spilled order',status:'active'},[complaint.id]);
+out('Intake stored complaint '+complaint.id+'\nAftercare decided promise '+promise.id+': free replacement drink (7 days)\nDecision trace links promise -> complaint.')}
+function step2(){const a=mem.filter(e=>e.subject.startsWith('prom-')&&e.payload.status==='active');
+out('Handover briefing for evening shift:\n'+JSON.stringify(a.map(e=>({customer:e.subject,promise:e.payload.content,made_by:e.agent})),null,2))}
+function step3(){const p=mem.filter(e=>e.subject==='prom-cust-7'&&e.payload.status==='active').pop();
+if(!p)return out('No active promise in shared memory.');
+p.payload.status='redeemed';remember('order','decide','prom-cust-7',{content:'redeemed'},[p.id]);
+out('Customer: "I came for the replacement."\nOrder agent recalls shared memory -> redeemed: '+p.payload.content+' (promised by '+p.agent+' agent, morning shift). No repetition, no chat-history digging.')}
+function step4(){if(!promise)return out('Run step 1 first.');
+const chain=[...promise.recalled.map(id=>mem.find(e=>e.id===id)),promise];
+out('Decision trace:\n'+chain.map(e=>e.id+' ['+e.agent+'/'+e.kind+'] '+JSON.stringify(e.payload)).join('\n'))}
+function control(){out('Memory off: evening agent has no record of any promise.\nCustomer must re-explain, staff must dig chat history — the exact failure ShiftMemory removes.')}
+</script></body></html>
